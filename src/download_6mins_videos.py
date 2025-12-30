@@ -5,7 +5,7 @@ import os
 import tqdm
 import glob
 
-def download(video_url, duration_in_sec):
+def download(video_url, duration_in_sec, dialect):
     # Extract video_id from different URL formats
     if "youtube.com/watch?v=" in video_url:
         video_id = video_url.split("v=")[1]
@@ -22,14 +22,14 @@ def download(video_url, duration_in_sec):
         return
     
     # Check if any file with this video_id exists (regardless of extension)
-    if glob.glob(f"palestinian_videos/{video_id}.*"):
+    if glob.glob(f"data/{dialect}_videos/{video_id}.*"):
         print(f"Video {video_id} already exists")
         return
     
     command = [
         'yt-dlp',
         video_url,
-        '-o', f'palestinian_videos/{video_id}.%(ext)s'
+        '-o', f'data/{dialect}_videos/{video_id}.%(ext)s'
     ]
 
     if duration_in_sec:
@@ -50,6 +50,7 @@ def download(video_url, duration_in_sec):
 # download(video_url)
 
 if __name__ == "__main__":
-    df = pd.read_csv("palestinian_playlists_videos_presampled.csv")
+    dialect = "palestinian"
+    df = pd.read_csv(f"data/{dialect}_playlists_videos_presampled.csv")
     for index, row in tqdm.tqdm(df.iterrows()):
-        download(row["video_url"], row["duration_in_sec"])
+        download(row["video_url"], row["duration_in_sec"], dialect)
