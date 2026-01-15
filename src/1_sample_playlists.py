@@ -6,14 +6,13 @@ Usage:
         (-o <output_path> | --output=<output_path>)
         (-d <dialect> | --dialect=<dialect>)
         [-s <n> | --sample_size=<n>]
-        [-p <n> | --samples_per_playlist=<n>]
         [-t <sec> | --cutoff_duration=<sec>]
         [-y <yyyymmdd> | --cutoff_date=<yyyymmdd>]
     1_sample_playlists (-h | --help)
 
 Options:
     -i <input_file_path> --input=<input_file_path>  Folder containing csv playlists (eg. palestinian_playlists_videos/)
-    -o <output_path> --output=<output_path>         Path to write processed playlists (eg. palestinian_playlists_processed.txt) and videos folder (eg. palestinian_videos)
+    -o <output_path> --output=<output_path>         Path to write processed playlists (eg. palestinian_playlists_presampled.csv)
     -d <dialect> --dialect=<dialect>                Dialect being processed
     -s <n> --sample_size=<n>                        Number of samples to obtain [default: 150]
     -t <sec> --cutoff_duration=<sec>                Minimum duration in seconds [default: 360]
@@ -21,6 +20,7 @@ Options:
     -h --help                                       Show this screen.
 
 """
+import math
 import os
 from pathlib import Path
 
@@ -38,20 +38,35 @@ parent_dir = Path.cwd()
 DATA_PATH = parent_dir / "data"
 
 
-def presample_videos(df_playlists, sample_size, sample_per_playlist, random_state=42):
+def presample_videos(df_playlists, sample_size_per_playlist, random_state=42):
     total_size = sum(df.shape[0] for df in df_playlists)
 
     all_vids = pd.concat(df_playlists)
 
-    samples = [df.sample(int(sample_size * df.shape[0] / total_size), random_state=random_state) for df in df_playlists]
+    samples = []
+    remaining_playlists = []
+    missing_videos_count = 0
+    for df in df_playlists:
+        if df.shape[0] < sample_size_per_playlist:
+            samples.append(df) # get all videos from playlists that contain less than sample_per_playlist
+            
+            # keep track of remaining videos
+            missing_videos_count += sample_size_per_playlist - df.shape[0]
+        else:
+            # keep track of remaining playlists
+            remaining_playlists.append(df)
 
-    # samples = []
-    # for df in df_playlists:
-    #     df.sample(int(sample_size * df.shape[0] / total_size), random_state=random_state) for df in df_playlists if df.shape[0] >= sample_per_playlist else df]
-    #     samples.append() = 
+    # use the total number of remaining videos to get 
+    total_remaining_videos = sum([df.shape[0] for df in remaining_playlists])
+
+    for df in remaining_playlists:
+        # get the original sample size from playlist + a percentage of that which is missing
+        # assumption: the sum of these shouldn't be greater than the existing number of videos
+        videos_count_to_sample = math.ceil((df.shape[0]/total_remaining_videos)*missing_videos_count + sample_size_per_playlist)
         
+        samples.append(df.sample(videos_count_to_sample, random_state=random_state))
+    
     cdf = pd.concat(samples)    
-    import pdb; pdb.set_trace()
     return cdf
 
 def get_cutoff_date(cutoff_date):
@@ -94,7 +109,6 @@ def main():
     output_path = arguments["--output"]
 
     sample_size = int(arguments['--sample_size'])
-    samples_per_playlist = int(arguments['--samples_per_playlist'])
     cutoff_date = get_cutoff_date(arguments['--cutoff_date'])
     cutoff_duration = int(arguments['--cutoff_duration'])
     dialect = arguments['--dialect']
@@ -102,11 +116,12 @@ def main():
 
 
     df_playlists = read_playlist_data(input_file_path)
-
+    
     df_playlists = filter_playlists(df_playlists, cutoff_date, cutoff_duration)
 
-    cdf = presample_videos(df_playlists, sample_size, samples_per_playlist)
-    import pdb; pdb.set_trace()
+    samples_size_per_playlist = math.ceil(sample_size / len(df_playlists)) 
+
+    cdf = presample_videos(df_playlists, samples_size_per_playlist)
     cdf.to_csv(f"{output_path}/{dialect}_playlists_videos_presampled.csv", index=False)
 
 if __name__ == "__main__":
