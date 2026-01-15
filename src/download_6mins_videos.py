@@ -1,9 +1,14 @@
+from pathlib import Path
 import subprocess
 import pandas as pd
 from datetime import datetime, timedelta
 import os
 import tqdm
 import glob
+
+parent_dir = Path.cwd()
+
+DATA_PATH = parent_dir / "data"
 
 def download(video_url, duration_in_sec, dialect):
     # Extract video_id from different URL formats
@@ -22,7 +27,7 @@ def download(video_url, duration_in_sec, dialect):
         return
     
     # Check if any file with this video_id exists (regardless of extension)
-    if glob.glob(f"data/{dialect}_videos/{video_id}.*"):
+    if glob.glob(f"{DATA_PATH}/{dialect}_videos/{video_id}.*"):
         print(f"Video {video_id} already exists")
         return
     
@@ -33,8 +38,8 @@ def download(video_url, duration_in_sec, dialect):
     ]
 
     if duration_in_sec:
-        if duration_in_sec > 360:
-            command.extend(['--download-sections', f'*0-{duration_in_sec}'])
+        if duration_in_sec >= 360:
+            command.extend(['--download-sections', '*0-360'])
 
     
     try:
@@ -51,6 +56,8 @@ def download(video_url, duration_in_sec, dialect):
 
 if __name__ == "__main__":
     dialect = "palestinian"
-    df = pd.read_csv(f"data/{dialect}_playlists_videos_presampled.csv")
+    df = pd.read_csv(f"{DATA_PATH}/{dialect}_playlists_videos_presampled.csv")
+    # import pdb; pdb.set_trace()
     for index, row in tqdm.tqdm(df.iterrows()):
+        
         download(row["video_url"], row["duration_in_sec"], dialect)
