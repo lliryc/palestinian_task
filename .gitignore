@@ -183,3 +183,6 @@ output
 *.zip
 *nohup*
 *credentials*
+
+.DS_Store
+data/
